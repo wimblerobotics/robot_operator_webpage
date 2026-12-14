@@ -58,7 +58,7 @@ displays:
     qos: sensor_data
     max_rate_hz: 5
     stale_after_s: 1.0
-    options: {color: "#ff4040", size: 0.04}
+    options: {color: "#ff2020", size: 0.09}
     default_enabled: true
   - id: plan
     name: Global plan

@@ -137,7 +137,7 @@ export class StatusView {
     if (beh && this.catalog) {
       for (const s of this.catalog.behaviors) {
         const st = beh.behaviors[s.id];
-        if (st) rows.push([s.name, st.paused ? 'paused' : st.state ?? (st.running ? 'running' : 'ready')]);
+        if (st) rows.push([s.name, st.paused ? 'paused' : st.state ?? (st.running ? 'running' : 'idle')]);
       }
       if (this.catalog.docking) rows.push(['Dock', beh.docked === null ? '?' : beh.docked ? 'docked' : 'off the dock']);
     }

@@ -146,7 +146,7 @@ export class BehaviorsPanel {
     for (const r of this.rows) {
       const b = s?.behaviors[r.spec.id];
       const can = (c: 'start' | 'pause' | 'resume') => mine && !this.busy && Boolean(b?.allowed[c]);
-      r.state.textContent = !b ? 'no status yet' : b.paused ? 'paused' : b.state ?? (b.running ? 'running' : 'ready');
+      r.state.textContent = !b ? 'no status yet' : b.paused ? 'paused' : b.state ?? (b.running ? 'running' : '');
       r.start.disabled = !can('start');
       if (r.pause) {
         const paused = Boolean(b?.paused);

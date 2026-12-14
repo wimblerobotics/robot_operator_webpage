@@ -54,6 +54,8 @@ async function close(page) {
 }
 
 async function click(page, selector) {
+  // A toast at the bottom can sit over the button.
+  await page.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
   await page.waitForSelector(selector, { visible: true });
   await page.click(selector);
   await sleep(250);
@@ -155,9 +157,9 @@ async function scrollRightTo(page, selector) {
   const right = await box(page, RIGHT);
   const tabs = await box(page, 'nav.window-tabs');
   await mark(page, { callouts: [
-    { n: 1, x: tb.x + 300, y: tb.y + tb.height / 2 + 2 },
+    { n: 1, x: tb.x + 600, y: tb.y + tb.height / 2 },
     { n: 2, x: strip.x + 330, y: strip.y + strip.height / 2 },
-    { n: 3, x: left.x + left.width - 24, y: left.y + 30 },
+    { n: 3, x: left.x + left.width / 2, y: left.y + 470 },
     { n: 4, x: left.x + left.width + 40, y: left.y + 40 },
     { n: 5, x: right.x + right.width - 24, y: right.y + 14 },
     { n: 6, x: tabs.x + tabs.width / 2 - 80, y: tabs.y + tabs.height / 2 },
@@ -174,11 +176,10 @@ async function scrollRightTo(page, selector) {
   const callouts = [];
   for (const [s, n] of items) {
     const b = await q(`header.titlebar ${s}`);
-    callouts.push({ n, x: b.x + b.width / 2, y: b.y + b.height + 2 });
+    callouts.push({ n, x: b.x + b.width / 2, y: tb.y + tb.height + 15 });
   }
-  await page.setViewport({ ...WIDE, height: WIDE.height }); // keep
   await mark(page, { callouts });
-  await shot(page, 'titlebar.png', { x: 0, y: 0, width: WIDE.width, height: tb.height + 20 });
+  await shot(page, 'titlebar.png', { x: 0, y: 0, width: WIDE.width, height: tb.height + 31 });
   await clearMarks(page);
   await shot(page, 'status-strip.png', { x: 0, y: strip.y - 2, width: 700, height: strip.height + 4 });
   await click(page, 'nav.window-tabs button[data-window="Status"]');
@@ -288,7 +289,7 @@ async function scrollRightTo(page, selector) {
   await sleep(800);
   const rb = await box(page, 'button.rearm');
   const eb = await box(page, 'button.estop');
-  await mark(page, { callouts: [{ n: 1, x: eb.x - 12, y: eb.y + eb.height + 10 }, { n: 2, x: rb.x + rb.width + 14, y: rb.y + rb.height / 2 }] });
+  await mark(page, { callouts: [{ n: 1, x: eb.x - 12, y: eb.y + eb.height + 10 }, { n: 2, x: rb.x - 2, y: rb.y - 2 }] });
   await shot(page, 'estop.png', { x: WIDE.width - 560, y: 0, width: 560, height: 300 });
   await clearMarks(page);
   await click(page, 'button.rearm');
@@ -327,8 +328,8 @@ async function scrollRightTo(page, selector) {
 
   await page.click('.panel-section.navigate .control-buttons button:last-child');
   await sleep(300);
-  const g0 = await mapToScreen(page, 9.5, 6.5);
-  const g1 = await mapToScreen(page, 9.5, 7.5);
+  const g0 = await mapToScreen(page, 9.0, 3.7);
+  const g1 = await mapToScreen(page, 9.0, 4.4);
   await page.mouse.move(g0.x, g0.y);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) { await page.mouse.move(g0.x, g0.y + ((g1.y - g0.y) * i) / 8); await sleep(40); }
@@ -354,7 +355,7 @@ async function scrollRightTo(page, selector) {
   await sleep(4000);
   await scrollRightTo(page, '.panel-section.behaviors');
   const pause = await box(page, 'header.titlebar .title-pause');
-  await mark(page, { callouts: [{ n: 1, x: pause.x - 14, y: pause.y + pause.height / 2 }] });
+  await mark(page, { callouts: [{ n: 1, x: pause.x + pause.width / 2, y: pause.y + pause.height + 14 }] });
   await shot(page, 'behavior-running.png');
   await clearMarks(page);
   await close(page);
