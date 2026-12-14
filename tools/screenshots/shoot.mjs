@@ -178,9 +178,12 @@ async function scrollRightTo(page, selector) {
     const b = await q(`header.titlebar ${s}`);
     callouts.push({ n, x: b.x + b.width / 2, y: tb.y + tb.height + 15 });
   }
+  // Callouts go in the strip's place, so hide its text for this shot.
+  await page.evaluate(() => { document.querySelector('.status-strip').style.visibility = 'hidden'; });
   await mark(page, { callouts });
   await shot(page, 'titlebar.png', { x: 0, y: 0, width: WIDE.width, height: tb.height + 31 });
   await clearMarks(page);
+  await page.evaluate(() => { document.querySelector('.status-strip').style.visibility = ''; });
   await shot(page, 'status-strip.png', { x: 0, y: strip.y - 2, width: 700, height: strip.height + 4 });
   await click(page, 'nav.window-tabs button[data-window="Status"]');
   await shot(page, 'status-window.png', { x: 0, y: 0, width: WIDE.width, height: 420 });

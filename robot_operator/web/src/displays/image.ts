@@ -1,8 +1,8 @@
 // Copyright 2026 Wimble Robotics
 // SPDX-License-Identifier: Apache-2.0
 //
-// sensor_msgs/CompressedImage as a floating thumbnail over the 3D view
-//. Tap to enlarge; tap again to shrink. A camera the robot can
+// sensor_msgs/CompressedImage as a floating thumbnail over the 3D view.
+// Tap to enlarge; tap again to shrink. A camera the robot can
 // snapshot gets a shutter button in the corner.
 
 import type { BridgeClient, RosMessage } from '../bridge';
