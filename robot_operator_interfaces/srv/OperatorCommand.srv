@@ -1,3 +1,6 @@
+# Copyright 2026 Wimble Robotics
+# SPDX-License-Identifier: Apache-2.0
+#
 # Operator app request to operator_adapter. Commands: take_control
 # (args {"name": ...}), release_control, rearm, set_pose, set_goal, behavior
 # commands and gripper commands (controlling client only); stop, estop,

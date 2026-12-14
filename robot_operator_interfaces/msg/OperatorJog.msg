@@ -1,3 +1,6 @@
+# Copyright 2026 Wimble Robotics
+# SPDX-License-Identifier: Apache-2.0
+#
 # Operator app gripper stick. The app with control sends one per stick at
 # 20 Hz while the Gripper panel is open, held or not; operator_adapter turns
 # held messages from the controlling client into short, bounded position

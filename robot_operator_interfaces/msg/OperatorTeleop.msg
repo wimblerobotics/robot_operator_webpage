@@ -1,3 +1,6 @@
+# Copyright 2026 Wimble Robotics
+# SPDX-License-Identifier: Apache-2.0
+#
 # Operator app teleop stick and heartbeat. The app with control sends one at
 # 20 Hz whether or not the stick is held; operator_adapter turns held
 # messages from the controlling client into the robot's velocity topic

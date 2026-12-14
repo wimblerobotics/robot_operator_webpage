@@ -1,3 +1,6 @@
+# Copyright 2026 Wimble Robotics
+# SPDX-License-Identifier: Apache-2.0
+#
 # Configuration of the simulated robot in the web app's demo mode (?demo=1).
 #
 # The demo needs no ROS: web/src/demo/demoBridge.ts plays the robot and the
