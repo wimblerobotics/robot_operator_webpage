@@ -1,0 +1,14 @@
+{
+  "name": "robot-operator-screenshots",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Takes the manual's screenshots from the web app's demo mode with headless Chromium.",
+  "type": "module",
+  "scripts": {
+    "shots": "node shoot.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

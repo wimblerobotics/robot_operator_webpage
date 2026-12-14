@@ -246,7 +246,10 @@ def summary(specs: tuple[BehaviorSpec, ...], state: RobotState) -> dict[str, Any
     out = {}
     for s in specs:
         st = state.of(s.id)
-        text = st.status if s.status_topic else ('running' if st.goal_active else None)
+        if s.status_topic:
+            text = 'no status yet' if st.status is None else st.status
+        else:
+            text = 'running' if st.goal_active else None
         out[s.id] = {
             'state': text, 'running': running(s, state), 'paused': paused(s, state),
             'allowed': {c: refusal(c, s, specs, state) is None for c in COMMANDS},

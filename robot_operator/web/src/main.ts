@@ -118,6 +118,8 @@ async function build(): Promise<void> {
   });
 
   const viewer = new Viewer(viewBox, tf);
+  // Demo mode: let screenshot scripts and the curious reach the 3-D view.
+  if (bridge instanceof DemoBridge) (window as unknown as { demo: Record<string, unknown> }).demo.viewer = viewer;
   viewPicker.value = viewer.viewMode;
   const navigate = new NavigatePanel(viewer, control, bridge, viewBox);
   navigate.section.hidden = true; // until the catalog says the robot has navigation

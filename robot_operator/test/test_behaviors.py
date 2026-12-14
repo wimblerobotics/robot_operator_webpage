@@ -68,6 +68,8 @@ def test_no_status_yet_and_unknown_dock():
     assert 'no status' in refusal('start', PATROL, SPECS, s)
     assert refusal('start', DOCK, SPECS, s) == 'dock state unknown'
     assert refusal('start', BEEP, SPECS, s) is None
+    assert summary(SPECS, s)['behaviors']['patrol']['state'] == 'no status yet'
+    assert summary(SPECS, s)['behaviors']['beep']['state'] is None
 
 
 def test_action_behavior_runs_while_its_goal_does():
