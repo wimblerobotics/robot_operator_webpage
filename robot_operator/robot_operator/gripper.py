@@ -120,12 +120,14 @@ class GripperConfig:
     tick_period_s: float = 0.1
     stale_after_s: float = 1.0
     resets: tuple[ResetSpec, ...] = ()
+    camera_device: str = ''         # images device shown large while the sticks are open
 
     def public(self) -> dict[str, Any]:
         """Return the part of the gripper section the app sees."""
         return {'joints': [j.public() for j in self.joints.values()],
                 'sticks': [s.public() for s in self.sticks],
-                'resets': [r.public() for r in self.resets]}
+                'resets': [r.public() for r in self.resets],
+                'camera_device': self.camera_device or None}
 
 
 def _number(entry: dict[str, Any], key: str, where: str, default: float | None = None) -> float:
@@ -218,6 +220,7 @@ def parse_gripper(doc: dict[str, Any] | None) -> GripperConfig | None:
             controllers=tuple(str(c) for c in e['controllers'])))
     return GripperConfig(
         joints=joints, sticks=tuple(sticks), resets=tuple(resets),
+        camera_device=str(doc.get('camera_device') or ''),
         heartbeat_timeout_s=_number(doc, 'heartbeat_timeout_s', 'gripper', 0.25),
         tick_period_s=_number(doc, 'tick_period_s', 'gripper', 0.1),
         stale_after_s=_number(doc, 'stale_after_s', 'gripper', 1.0))

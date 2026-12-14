@@ -1,0 +1,231 @@
+# Configuration of the simulated robot in the web app's demo mode (?demo=1).
+#
+# The demo needs no ROS: web/src/demo/demoBridge.ts plays the robot and the
+# adapter inside the browser. This file is the source of the catalog it uses
+# (web/src/demo/demoCatalog.json, regenerated with
+# `python3 scripts/make_demo_catalog.py`; a test checks they match). It also
+# shows every optional section, including a gripper, so it doubles as a
+# fuller example than example_robot.yaml. The interface types it names
+# (demo_interfaces/...) do not exist: do not launch the adapter with it.
+
+robot:
+  name: Demo Robot
+  map_frame: map
+  base_frame: base_link
+
+network:
+  address: 127.0.0.1
+  bridge_port: 8765
+  web_port: 8080
+
+status:
+  battery_topic: /battery_state
+  estop_state_topic: /estop/state
+  items:
+    - {name: Localized, topic: /localization/ok, type: bool, alert_when: false,
+       alert: NOT LOCALIZED}
+    - {name: Mode, topic: /mode, type: string}
+
+displays:
+  - id: map
+    name: Map
+    type: OccupancyGrid
+    topics: [/map, /map_updates]
+    qos: latched
+    stale_after_s: 0
+    options: {alpha: 0.7}
+    default_enabled: true
+  - id: global_costmap
+    name: Global costmap
+    type: OccupancyGrid
+    topics: [/global_costmap/costmap, /global_costmap/costmap_updates]
+    qos: reliable
+    stale_after_s: 5.0
+    options: {alpha: 0.4}
+    default_enabled: false
+  - id: robot_model
+    name: Robot model
+    type: RobotModel
+    topics: [/robot_description]
+    qos: latched
+    stale_after_s: 0
+    options: {alpha: 1.0}
+    default_enabled: true
+  - id: scan
+    name: Lidar
+    type: LaserScan
+    topics: [/scan]
+    qos: sensor_data
+    max_rate_hz: 5
+    stale_after_s: 1.0
+    options: {color: "#ff4040", size: 0.04}
+    default_enabled: true
+  - id: plan
+    name: Global plan
+    type: Path
+    topics: [/plan]
+    qos: reliable
+    max_rate_hz: 2
+    stale_after_s: 0
+    options: {color: "#20c020", size: 0.04}
+    default_enabled: true
+  - id: robot_pose
+    name: Robot pose
+    type: PoseWithCovariance
+    topics: [/amcl_pose]
+    qos: latched
+    stale_after_s: 0
+    options: {color: "#ff00ff", size: 0.3}
+    default_enabled: true
+  - id: odom
+    name: Odometry
+    type: Odometry
+    topics: [/odom]
+    qos: reliable
+    max_rate_hz: 5
+    stale_after_s: 1.0
+    options: {color: "#c0c0c0", size: 0.2}
+    default_enabled: false
+
+images:
+  - device: Front camera
+    types:
+      - {id: front_rgb, name: RGB, topic: /front_camera/image_raw/compressed,
+         max_rate_hz: 5, stale_after_s: 2.0, default_enabled: true}
+  - device: Gripper camera
+    types:
+      - {id: gripper_rgb, name: Camera, topic: /gripper_camera/image_raw/compressed,
+         max_rate_hz: 5, stale_after_s: 2.0}
+
+layouts:
+  Driving: [map, robot_model, scan, plan, robot_pose, front_rgb]
+  Planning: [map, global_costmap, robot_model, plan, robot_pose]
+
+teleop:
+  cmd_vel_topic: /cmd_vel_teleop
+  stamped: false
+  max_linear_mps: 0.5
+  max_angular_rps: 1.2
+  heartbeat_timeout_s: 0.25
+  owner_timeout_s: 10.0
+
+safety:
+  estop_service: /estop
+  rearm_service: ''
+  cancel_actions: [/navigate_to_pose]
+
+navigation:
+  initial_pose_topic: /initialpose
+  navigate_action: /navigate_to_pose
+
+docked_topic: /dock/charging
+
+behaviors:
+  - id: patrol
+    name: Patrol
+    start:
+      service: /patrol/start_loops
+      type: demo_interfaces/srv/StartPatrol
+      request: {loops: "$loops"}
+    args: [{name: loops, min: 1, max: 20, default: 2}]
+    pause: /patrol/pause
+    resume: /patrol/resume
+    stop: /patrol/stop
+    status: {topic: /patrol/state, idle_values: [idle, done, ''], paused_values: [paused]}
+    confirm: true
+    blocks_goals: true
+  - id: dock
+    name: Dock
+    start: {action: /dock_robot, type: nav2_msgs/action/DockRobot,
+            goal: {use_dock_id: true, dock_id: home_dock}}
+    allowed_when: undocked
+    confirm: true
+    blocks_goals: true
+  - id: undock
+    name: Undock
+    start: {action: /undock_robot, type: nav2_msgs/action/UndockRobot, goal: {dock_type: ''}}
+    allowed_when: docked
+    confirm: true
+    blocks_goals: true
+
+snapshots:
+  directory: ~/robot_operator/snapshots
+  cameras:
+    - id: front
+      name: Front camera
+      image: /front_camera/image_raw/compressed
+      camera_info: /front_camera/camera_info
+      images: [front_rgb]
+    - id: gripper
+      name: Gripper camera
+      image: /gripper_camera/image_raw/compressed
+      images: [gripper_rgb]
+
+gripper:
+  camera_device: Gripper camera
+  heartbeat_timeout_s: 0.25
+  tick_period_s: 0.1
+  stale_after_s: 1.0
+  sticks:
+    - id: arm
+      name: Lift / Wrist
+      y: {joint: lift, sign: 1}        # up = raise
+      x: {joint: wrist, sign: 1}       # right = clockwise
+    - id: claw
+      name: Claw
+      y: {joint: claw, sign: 1}        # up = open
+  joints:
+    - id: lift
+      name: Lift
+      kind: trajectory
+      units: m
+      min: 0.0
+      max: 0.5
+      max_speed: 0.1
+      lead_s: 0.5
+      plus: up
+      minus: down
+      ros:
+        joint_states: /joint_states
+        joint: lift_joint
+        topic: /lift_controller/joint_trajectory
+        action: /lift_controller/follow_joint_trajectory
+        home: /arm/home
+      effort_units: A
+      effort_warn: 1.5
+      effort_limit: 2.5
+    - id: wrist
+      name: Wrist
+      kind: trajectory
+      units: rad
+      min: -1.5
+      max: 1.5
+      max_speed: 0.6
+      lead_s: 0.3
+      plus: cw
+      minus: ccw
+      ros:
+        joint_states: /joint_states
+        joint: wrist_joint
+        topic: /wrist_controller/joint_trajectory
+        action: /wrist_controller/follow_joint_trajectory
+      effort_units: load
+      effort_warn: 0.2
+      effort_limit: 0.3
+    - id: claw
+      name: Claw
+      kind: gripper
+      units: rad
+      min: 0.0
+      max: 1.2
+      max_speed: 0.4
+      plus: open
+      minus: close
+      ros:
+        joint_states: /joint_states
+        joint: claw_joint
+        action: /claw_controller/gripper_cmd
+        effort: 0.2
+      effort_units: load
+      effort_warn: 0.12
+      effort_limit: 0.2

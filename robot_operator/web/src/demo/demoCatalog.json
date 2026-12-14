@@ -1,0 +1,322 @@
+{
+ "behaviors": [
+  {
+   "allowed_when": null,
+   "args": [
+    {
+     "default": 2,
+     "max": 20,
+     "min": 1,
+     "name": "loops",
+     "type": "int"
+    }
+   ],
+   "can_pause": true,
+   "confirm": true,
+   "id": "patrol",
+   "name": "Patrol"
+  },
+  {
+   "allowed_when": "undocked",
+   "args": [],
+   "can_pause": false,
+   "confirm": true,
+   "id": "dock",
+   "name": "Dock"
+  },
+  {
+   "allowed_when": "docked",
+   "args": [],
+   "can_pause": false,
+   "confirm": true,
+   "id": "undock",
+   "name": "Undock"
+  }
+ ],
+ "displays": [
+  {
+   "default_enabled": true,
+   "device": null,
+   "id": "map",
+   "max_rate_hz": null,
+   "name": "Map",
+   "options": {
+    "alpha": 0.7
+   },
+   "section": "displays",
+   "stale_after_s": 0.0,
+   "topics": [
+    "/map",
+    "/map_updates"
+   ],
+   "type": "OccupancyGrid"
+  },
+  {
+   "default_enabled": false,
+   "device": null,
+   "id": "global_costmap",
+   "max_rate_hz": null,
+   "name": "Global costmap",
+   "options": {
+    "alpha": 0.4
+   },
+   "section": "displays",
+   "stale_after_s": 5.0,
+   "topics": [
+    "/global_costmap/costmap",
+    "/global_costmap/costmap_updates"
+   ],
+   "type": "OccupancyGrid"
+  },
+  {
+   "default_enabled": true,
+   "device": null,
+   "id": "robot_model",
+   "max_rate_hz": null,
+   "name": "Robot model",
+   "options": {
+    "alpha": 1.0
+   },
+   "section": "displays",
+   "stale_after_s": 0.0,
+   "topics": [
+    "/robot_description"
+   ],
+   "type": "RobotModel"
+  },
+  {
+   "default_enabled": true,
+   "device": null,
+   "id": "scan",
+   "max_rate_hz": 5.0,
+   "name": "Lidar",
+   "options": {
+    "color": "#ff4040",
+    "size": 0.04
+   },
+   "section": "displays",
+   "stale_after_s": 1.0,
+   "topics": [
+    "/operator/scan"
+   ],
+   "type": "LaserScan"
+  },
+  {
+   "default_enabled": true,
+   "device": null,
+   "id": "plan",
+   "max_rate_hz": 2.0,
+   "name": "Global plan",
+   "options": {
+    "color": "#20c020",
+    "size": 0.04
+   },
+   "section": "displays",
+   "stale_after_s": 0.0,
+   "topics": [
+    "/operator/plan"
+   ],
+   "type": "Path"
+  },
+  {
+   "default_enabled": true,
+   "device": null,
+   "id": "robot_pose",
+   "max_rate_hz": null,
+   "name": "Robot pose",
+   "options": {
+    "color": "#ff00ff",
+    "size": 0.3
+   },
+   "section": "displays",
+   "stale_after_s": 0.0,
+   "topics": [
+    "/amcl_pose"
+   ],
+   "type": "PoseWithCovariance"
+  },
+  {
+   "default_enabled": false,
+   "device": null,
+   "id": "odom",
+   "max_rate_hz": 5.0,
+   "name": "Odometry",
+   "options": {
+    "color": "#c0c0c0",
+    "size": 0.2
+   },
+   "section": "displays",
+   "stale_after_s": 1.0,
+   "topics": [
+    "/operator/odom"
+   ],
+   "type": "Odometry"
+  },
+  {
+   "default_enabled": true,
+   "device": "Front camera",
+   "id": "front_rgb",
+   "max_rate_hz": 5.0,
+   "name": "RGB",
+   "options": {},
+   "section": "images",
+   "stale_after_s": 2.0,
+   "topics": [
+    "/operator/front_camera/image_raw/compressed"
+   ],
+   "type": "CompressedImage"
+  },
+  {
+   "default_enabled": false,
+   "device": "Gripper camera",
+   "id": "gripper_rgb",
+   "max_rate_hz": 5.0,
+   "name": "Camera",
+   "options": {},
+   "section": "images",
+   "stale_after_s": 2.0,
+   "topics": [
+    "/operator/gripper_camera/image_raw/compressed"
+   ],
+   "type": "CompressedImage"
+  }
+ ],
+ "docking": true,
+ "estop_service": "/estop",
+ "gripper": {
+  "camera_device": "Gripper camera",
+  "joints": [
+   {
+    "effort_units": "A",
+    "effort_warn": 1.5,
+    "homeable": true,
+    "id": "lift",
+    "max": 0.5,
+    "min": 0.0,
+    "minus": "down",
+    "name": "Lift",
+    "plus": "up",
+    "units": "m"
+   },
+   {
+    "effort_units": "load",
+    "effort_warn": 0.2,
+    "homeable": false,
+    "id": "wrist",
+    "max": 1.5,
+    "min": -1.5,
+    "minus": "ccw",
+    "name": "Wrist",
+    "plus": "cw",
+    "units": "rad"
+   },
+   {
+    "effort_units": "load",
+    "effort_warn": 0.12,
+    "homeable": false,
+    "id": "claw",
+    "max": 1.2,
+    "min": 0.0,
+    "minus": "close",
+    "name": "Claw",
+    "plus": "open",
+    "units": "rad"
+   }
+  ],
+  "resets": [],
+  "sticks": [
+   {
+    "id": "arm",
+    "name": "Lift / Wrist",
+    "x": {
+     "joint": "wrist",
+     "sign": 1.0
+    },
+    "y": {
+     "joint": "lift",
+     "sign": 1.0
+    }
+   },
+   {
+    "id": "claw",
+    "name": "Claw",
+    "x": null,
+    "y": {
+     "joint": "claw",
+     "sign": 1.0
+    }
+   }
+  ]
+ },
+ "layouts": {
+  "Driving": [
+   "map",
+   "robot_model",
+   "scan",
+   "plan",
+   "robot_pose",
+   "front_rgb"
+  ],
+  "Planning": [
+   "map",
+   "global_costmap",
+   "robot_model",
+   "plan",
+   "robot_pose"
+  ]
+ },
+ "navigation": true,
+ "rearm": true,
+ "robot": {
+  "base_frame": "base_link",
+  "map_frame": "map",
+  "name": "Demo Robot"
+ },
+ "snapshots": {
+  "cameras": [
+   {
+    "depth": false,
+    "detections": false,
+    "id": "front",
+    "images": [
+     "front_rgb"
+    ],
+    "name": "Front camera"
+   },
+   {
+    "depth": false,
+    "detections": false,
+    "id": "gripper",
+    "images": [
+     "gripper_rgb"
+    ],
+    "name": "Gripper camera"
+   }
+  ]
+ },
+ "status": {
+  "battery_topic": "/battery_state",
+  "estop_state_topic": "/estop/state",
+  "items": [
+   {
+    "alert": "NOT LOCALIZED",
+    "alert_when": false,
+    "name": "Localized",
+    "topic": "/localization/ok",
+    "type": "bool"
+   },
+   {
+    "name": "Mode",
+    "topic": "/mode",
+    "type": "string"
+   }
+  ]
+ },
+ "teleop": {
+  "heartbeat_timeout_s": 0.25,
+  "max_angular_rps": 1.2,
+  "max_linear_mps": 0.5,
+  "owner_timeout_s": 10.0
+ },
+ "version": 2
+}

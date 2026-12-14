@@ -146,6 +146,8 @@ def parse_behaviors(doc: list[dict[str, Any]] | None) -> tuple[BehaviorSpec, ...
                 default = float(a.get('default', minimum))
                 if not minimum <= default <= maximum:
                     raise ValueError('default outside min..max')
+                if integer:
+                    minimum, maximum, default = int(minimum), int(maximum), int(default)
                 args.append(ArgSpec(str(a['name']), minimum, maximum, default, integer))
             except (KeyError, TypeError, ValueError, AttributeError) as err:
                 raise BehaviorConfigError(f'{where}: bad arg {a!r}: {err}') from err
