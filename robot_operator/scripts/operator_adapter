@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+# Copyright 2026 Wimble Robotics
+# SPDX-License-Identifier: Apache-2.0
+"""Entry point for operator_adapter (installed to lib/robot_operator)."""
+
+from robot_operator.operator_adapter import main
+
+if __name__ == '__main__':
+    main()

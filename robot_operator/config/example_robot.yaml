@@ -1,0 +1,240 @@
+# Example configuration for robot_operator: a generic differential-drive
+# robot running Nav2 (AMCL, navigate_to_pose) with one lidar and one camera.
+#
+# Copy this file, change the topic names to match your robot, and start
+#   ros2 launch robot_operator operator_launch.py config:=/path/to/my_robot.yaml
+#
+# Everything the web page may see or do is listed here. foxglove_bridge's
+# topic, service and client-publish whitelists are generated from this file,
+# so a page can reach nothing that is not listed. Sections marked optional
+# can be left out; the matching part of the page is then hidden.
+#
+# The full reference is in robot_operator/README.md ("Configuration").
+
+# ---------------------------------------------------------------------------
+robot:
+  name: My Robot            # shown in the title bar and the home-screen icon label
+  map_frame: map            # fixed frame of the 3-D view; poses and goals are in it
+  base_frame: base_link     # the robot's body frame ("Follow robot" view, snapshots)
+
+# ---------------------------------------------------------------------------
+# Where the web page (HTTP) and foxglove_bridge (WebSocket) listen.
+#   address: 127.0.0.1   this machine only (default, safe). Use an SSH tunnel
+#                        or `npm run dev` on the same machine.
+#   address: auto        this machine's address inside `subnet`, e.g. your
+#                        home Wi-Fi; falls back to 127.0.0.1 with a warning.
+#   address: 192.0.2.10  that exact address. 0.0.0.0 = every interface (not
+#                        recommended: the app has no login, see README).
+network:
+  address: 127.0.0.1
+  subnet: 192.168.1.0/24    # only used by address: auto
+  bridge_port: 8765
+  web_port: 8080
+
+# ---------------------------------------------------------------------------
+# Title-bar battery gauge and status strip (all optional).
+status:
+  # sensor_msgs/BatteryState. percentage (0-1) fills the gauge; voltage and
+  # current are shown on wide screens; power_supply_status CHARGING adds a bolt.
+  battery_topic: /battery_state
+  # std_msgs/Bool, true while the robot's E-Stop is engaged. Turns the
+  # E-STOP button red ("E-STOPPED") and shows Re-arm.
+  estop_state_topic: /estop/state
+  # Extra items in the status strip: std_msgs/Bool or std_msgs/String.
+  # A Bool item shows `alert` text in amber while it is true; a String item
+  # shows its text.
+  items:
+    - {name: Localized, topic: /localization/ok, type: bool, alert_when: false,
+       alert: NOT LOCALIZED}
+  # Any other topic the page may subscribe to (always includes /tf, /tf_static).
+  extra_topics: []
+
+# ---------------------------------------------------------------------------
+# Displays the page can draw in its 3-D view. Per entry:
+#   id              unique key, used by layouts
+#   name            label in the Displays panel
+#   type            OccupancyGrid | LaserScan | PointCloud2 | Path |
+#                   PoseWithCovariance | PoseStamped | Odometry |
+#                   MarkerArray | RobotModel
+#   topics          one or more ROS topics the display reads
+#   qos             sensor_data | reliable | latched  (the source topic's QoS)
+#   max_rate_hz     optional: operator_adapter republishes each topic as
+#                   /operator<topic> at most this often, and the bridge
+#                   exposes only that copy. Use it for anything fast
+#                   (scans, clouds, odometry). Omit for latched topics and
+#                   costmap update streams, which must not lose messages.
+#   stale_after_s   grey the display out after this long without data (0 = never)
+#   options         user-editable defaults: color, size (m), alpha (0-1)
+#   default_enabled on in a fresh layout
+displays:
+  - id: map
+    name: Map
+    type: OccupancyGrid
+    topics: [/map, /map_updates]
+    qos: latched
+    stale_after_s: 0
+    options: {alpha: 0.7}
+    default_enabled: true
+  - id: global_costmap
+    name: Global costmap
+    type: OccupancyGrid
+    topics: [/global_costmap/costmap, /global_costmap/costmap_updates]
+    qos: reliable
+    stale_after_s: 5.0
+    options: {alpha: 0.4}
+    default_enabled: false
+  - id: robot_model
+    name: Robot model
+    type: RobotModel
+    topics: [/robot_description]
+    qos: latched
+    stale_after_s: 0
+    options: {alpha: 1.0}
+    default_enabled: true
+  - id: scan
+    name: Lidar
+    type: LaserScan
+    topics: [/scan]
+    qos: sensor_data
+    max_rate_hz: 5
+    stale_after_s: 1.0
+    options: {color: "#ff4040", size: 0.03}
+    default_enabled: true
+  - id: plan
+    name: Global plan
+    type: Path
+    topics: [/plan]
+    qos: reliable
+    max_rate_hz: 2
+    stale_after_s: 0
+    options: {color: "#20c020", size: 0.03}
+    default_enabled: true
+  - id: robot_pose
+    name: Robot pose
+    type: PoseWithCovariance
+    topics: [/amcl_pose]
+    qos: latched
+    stale_after_s: 0
+    options: {color: "#ff00ff", size: 0.3}
+    default_enabled: true
+  - id: odom
+    name: Odometry
+    type: Odometry
+    topics: [/odom]
+    qos: reliable
+    max_rate_hz: 5
+    stale_after_s: 1.0
+    options: {color: "#c0c0c0", size: 0.2}
+    default_enabled: false
+
+# Camera images, grouped by device. Compressed (JPEG) topics only: a raw
+# image stream would swamp the Wi-Fi.
+images:
+  - device: Front camera
+    types:
+      - {id: front_rgb, name: RGB, topic: /camera/image_raw/compressed,
+         max_rate_hz: 5, stale_after_s: 2.0, default_enabled: true}
+
+# Layouts offered on a fresh device (the user can save their own).
+layouts:
+  Driving: [map, robot_model, scan, plan, robot_pose, front_rgb]
+  Planning: [map, global_costmap, robot_model, plan, robot_pose]
+
+# ---------------------------------------------------------------------------
+# Driving. The adapter is the only thing that publishes the velocity topic;
+# the page never publishes it directly.
+teleop:
+  cmd_vel_topic: /cmd_vel_teleop   # feed it into your twist_mux at a high priority
+  stamped: false                   # true: geometry_msgs/TwistStamped, else Twist
+  max_linear_mps: 0.4              # caps the page's sliders and the adapter's output
+  max_angular_rps: 1.0
+  heartbeat_timeout_s: 0.25        # no stick message this long while driving: zero
+  owner_timeout_s: 10.0            # controlling page silent this long: control released
+
+# E-Stop and STOP (STOP is always available).
+safety:
+  # Optional std_srvs/SetBool: true engages, false releases. The page calls
+  # it directly (works even if the adapter is busy) and through the adapter.
+  # Without it the E-STOP button does what STOP does.
+  estop_service: /estop
+  # Optional std_srvs/SetBool called with true after the E-Stop is released
+  # (Re-arm), for drive systems that latch a fault separately.
+  rearm_service: ''
+  # STOP cancels every goal of these actions (and of the behaviors' actions)
+  # and calls each behavior's `stop` service.
+  cancel_actions: [/navigate_to_pose, /navigate_through_poses]
+
+# Set pose / Set goal (optional: leave out to hide the Navigate section).
+navigation:
+  initial_pose_topic: /initialpose       # geometry_msgs/PoseWithCovarianceStamped
+  navigate_action: /navigate_to_pose     # nav2_msgs/action/NavigateToPose
+  xy_stddev_m: 0.5                       # spread of the pose estimate (as RViz)
+  yaw_stddev_deg: 15.0
+
+# ---------------------------------------------------------------------------
+# Behaviors (optional): buttons in the Behaviors section. Each starts with
+# a service call or an action goal; the adapter checks the control lock and
+# the rules below before calling, and the page never sees the endpoints.
+#   start:   {service: <name>, type: <pkg/srv/Type>, request: {...}}
+#            or {action: <name>, type: <pkg/action/Type>, goal: {...}}
+#            "$<arg>" in request/goal is replaced by the page's argument.
+#   args:    numbers the page asks for (name, min, max, default)
+#   pause / resume / stop: optional std_srvs/Trigger services
+#   status:  optional std_msgs/String topic; idle_values mean "not running"
+#            and paused_values "paused". Without it an action behavior is
+#            running while its goal is; a service behavior has no state.
+#   allowed_when: docked | undocked (needs docked_topic below)
+#   confirm: ask before starting
+#   blocks_goals: while it runs, Set goal is refused
+docked_topic: /dock/charging            # std_msgs/Bool, optional
+
+behaviors:
+  - id: patrol
+    name: Patrol
+    start: {service: /patrol/start, type: std_srvs/srv/Trigger}
+    # With a typed service the page can ask for numbers, e.g. a loop count:
+    #   start: {service: /patrol/start_loops, type: my_robot_interfaces/srv/StartPatrol,
+    #           request: {loops: "$loops"}}
+    #   args: [{name: loops, min: 1, max: 20, default: 1}]
+    pause: /patrol/pause
+    resume: /patrol/resume
+    stop: /patrol/stop
+    status: {topic: /patrol/state, idle_values: [idle, done, ''], paused_values: [paused]}
+    confirm: true
+    blocks_goals: true
+  - id: dock
+    name: Dock
+    start: {action: /dock_robot, type: nav2_msgs/action/DockRobot,
+            goal: {use_dock_id: true, dock_id: home_dock}}
+    allowed_when: undocked
+    confirm: true
+    blocks_goals: true
+  - id: undock
+    name: Undock
+    start: {action: /undock_robot, type: nav2_msgs/action/UndockRobot,
+            goal: {dock_type: ''}}
+    allowed_when: docked
+    confirm: true
+    blocks_goals: true
+
+# ---------------------------------------------------------------------------
+# Camera snapshots (optional). The robot saves the next full-quality frame
+# (plus camera_info, and optionally detections and depth) with its map pose.
+# Per camera: image (JPEG CompressedImage or raw sensor_msgs/Image),
+# camera_info, annotated, detections (vision_msgs/Detection2DArray), depth
+# (compressedDepth), depth_info; images = display ids whose widgets get a
+# shutter button.
+snapshots:
+  directory: ~/robot_operator/snapshots
+  wait_s: 2.0
+  min_interval_s: 0.5
+  cameras:
+    - id: front
+      name: Front camera
+      image: /camera/image_raw/compressed
+      camera_info: /camera/camera_info
+      images: [front_rgb]
+
+# ---------------------------------------------------------------------------
+# Gripper (optional). See config/example_gripper.yaml for a full example.
+# gripper: ...

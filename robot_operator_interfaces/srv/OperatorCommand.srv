@@ -1,0 +1,10 @@
+# Operator app request to operator_adapter. Commands: take_control
+# (args {"name": ...}), release_control, rearm, set_pose, set_goal, behavior
+# commands and gripper commands (controlling client only); stop, estop,
+# snapshot and ping (any client). See robot_operator/README.md.
+string client_id
+string command
+string args_json   # JSON object, "" for none
+---
+bool success
+string message
