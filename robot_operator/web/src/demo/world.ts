@@ -112,10 +112,163 @@ export function raycast(x: number, y: number, angle: number, max: number): numbe
   return max;
 }
 
+/** How many of 16 points on the body's rim (radius r) are in an obstacle. */
+export function bodyHits(x: number, y: number, r = 0.2): number {
+  let n = 0;
+  for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) {
+    if (occupied(x + r * Math.cos(a), y + r * Math.sin(a))) n++;
+  }
+  return n;
+}
+
 /** True if the robot's body (radius r) fits at x, y. */
 export function free(x: number, y: number, r = 0.2): boolean {
-  for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) {
-    if (occupied(x + r * Math.cos(a), y + r * Math.sin(a))) return false;
+  return bodyHits(x, y, r) === 0 && !occupied(x, y);
+}
+
+// ---- path planning ------------------------------------------------------
+
+/** Cost added per metre through cells near obstacles (keeps paths centred). */
+const NEAR_WALL_PENALTY = 3;
+
+let passable: Uint8Array | null = null; // 2: clear, 1: body fits but close, 0: blocked
+let nearCost: Float32Array | null = null;
+
+function planGrid(): { pass: Uint8Array; near: Float32Array } {
+  if (passable && nearCost) return { pass: passable, near: nearCost };
+  const cost = costmap();
+  passable = new Uint8Array(WIDTH * HEIGHT);
+  nearCost = new Float32Array(WIDTH * HEIGHT);
+  for (let j = 0; j < HEIGHT; j++) {
+    for (let i = 0; i < WIDTH; i++) {
+      const k = j * WIDTH + i;
+      const c = cost[k];
+      const x = ORIGIN.x + (i + 0.5) * RESOLUTION;
+      const y = ORIGIN.y + (j + 0.5) * RESOLUTION;
+      // costmap() marks everything within 25 cm of an obstacle 99: the
+      // planner keeps that clearance (body radius 20 cm plus a margin).
+      if (c < 99 && occupancy()[k] === 0) passable[k] = 2;
+      else if (occupancy()[k] === 0 && free(x, y)) passable[k] = 1;
+      nearCost[k] = Math.max(0, c) / 98;
+    }
   }
-  return !occupied(x, y);
+  return { pass: passable, near: nearCost };
+}
+
+function cellOf(x: number, y: number): [number, number] {
+  return [Math.floor((x - ORIGIN.x) / RESOLUTION), Math.floor((y - ORIGIN.y) / RESOLUTION)];
+}
+
+function centre(i: number, j: number): { x: number; y: number } {
+  return { x: ORIGIN.x + (i + 0.5) * RESOLUTION, y: ORIGIN.y + (j + 0.5) * RESOLUTION };
+}
+
+/** True if the straight segment keeps the planner's clearance everywhere. */
+export function clearLine(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+  const { pass } = planGrid();
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (RESOLUTION / 2)));
+  for (let s = 0; s <= n; s++) {
+    const [i, j] = cellOf(a.x + ((b.x - a.x) * s) / n, a.y + ((b.y - a.y) * s) / n);
+    if (i < 0 || j < 0 || i >= WIDTH || j >= HEIGHT || pass[j * WIDTH + i] !== 2) return false;
+  }
+  return true;
+}
+
+/**
+ * A* over the map from (x0, y0) to (x1, y1), 8-connected, through cells at
+ * least 25 cm from any obstacle (cells where the body still fits
+ * are allowed only at a high cost, so a robot that ended up near a wall can
+ * get out). Returns the waypoints after the start, shortened where a straight
+ * line is clear, or null if there is no way.
+ */
+export function planPath(x0: number, y0: number, x1: number, y1: number): { x: number; y: number }[] | null {
+  const { pass, near } = planGrid();
+  const [si, sj] = cellOf(x0, y0);
+  const [gi, gj] = cellOf(x1, y1);
+  const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < WIDTH && j < HEIGHT;
+  if (!inside(si, sj) || !inside(gi, gj) || !pass[gj * WIDTH + gi]) return null;
+  const start = sj * WIDTH + si;
+  const goal = gj * WIDTH + gi;
+  const g = new Float32Array(WIDTH * HEIGHT).fill(Infinity);
+  const from = new Int32Array(WIDTH * HEIGHT).fill(-1);
+  const closed = new Uint8Array(WIDTH * HEIGHT);
+  const h = (k: number) => Math.hypot((k % WIDTH) - gi, Math.floor(k / WIDTH) - gj) * RESOLUTION;
+  // Binary heap of [f, cell].
+  const heap: [number, number][] = [];
+  const push = (f: number, k: number) => {
+    heap.push([f, k]);
+    let c = heap.length - 1;
+    while (c > 0) {
+      const p = (c - 1) >> 1;
+      if (heap[p][0] <= heap[c][0]) break;
+      [heap[p], heap[c]] = [heap[c], heap[p]];
+      c = p;
+    }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let c = 0;
+      for (;;) {
+        const l = 2 * c + 1;
+        const r = l + 1;
+        let m = c;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === c) break;
+        [heap[m], heap[c]] = [heap[c], heap[m]];
+        c = m;
+      }
+    }
+    return top;
+  };
+  g[start] = 0;
+  push(h(start), start);
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  while (heap.length) {
+    const [, k] = pop();
+    if (closed[k]) continue;
+    closed[k] = 1;
+    if (k === goal) break;
+    const i = k % WIDTH;
+    const j = Math.floor(k / WIDTH);
+    for (const [di, dj] of steps) {
+      const ni = i + di;
+      const nj = j + dj;
+      if (!inside(ni, nj)) continue;
+      const nk = nj * WIDTH + ni;
+      if (!pass[nk] || closed[nk]) continue;
+      // No corner cutting past a blocked cell.
+      if (di && dj && (!pass[j * WIDTH + ni] || !pass[nj * WIDTH + i])) continue;
+      const len = (di && dj ? Math.SQRT2 : 1) * RESOLUTION;
+      const step = len * (1 + NEAR_WALL_PENALTY * near[nk] + (pass[nk] === 1 ? 50 : 0));
+      if (g[k] + step < g[nk]) {
+        g[nk] = g[k] + step;
+        from[nk] = k;
+        push(g[nk] + h(nk), nk);
+      }
+    }
+  }
+  if (!closed[goal]) return null;
+  const cells: number[] = [];
+  for (let k = goal; k !== start && k >= 0; k = from[k]) cells.push(k);
+  cells.reverse();
+  const points = cells.map((k) => centre(k % WIDTH, Math.floor(k / WIDTH)));
+  points[points.length - 1] = { x: x1, y: y1 };
+  // Shorten: from each kept point, jump to the furthest point in clear view.
+  const out: { x: number; y: number }[] = [];
+  let here = { x: x0, y: y0 };
+  let idx = 0;
+  while (idx < points.length) {
+    let far = idx;
+    for (let t = points.length - 1; t > idx; t--) {
+      if (clearLine(here, points[t])) { far = t; break; }
+    }
+    out.push(points[far]);
+    here = points[far];
+    idx = far + 1;
+  }
+  return out;
 }

@@ -6,7 +6,8 @@
   "description": "Takes the manual's screenshots from the web app's demo mode with headless Chromium.",
   "type": "module",
   "scripts": {
-    "shots": "node shoot.mjs"
+    "shots": "node shoot.mjs",
+    "check": "node simcheck.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^24.0.0"

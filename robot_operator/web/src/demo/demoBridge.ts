@@ -20,7 +20,7 @@ import { BridgeClient, type LinkState, type MessageHandler, type RosMessage } fr
 import type { Catalog } from '../catalog';
 import demoCatalog from './demoCatalog.json';
 import {
-  costmap, DOCK, free, HEIGHT, occupancy, ORIGIN, PATROL_ROUTE, raycast, RESOLUTION, WIDTH,
+  bodyHits, costmap, DOCK, free, HEIGHT, occupancy, occupied, ORIGIN, PATROL_ROUTE, planPath, raycast, RESOLUTION, WIDTH,
 } from './world';
 
 const CATALOG = demoCatalog as unknown as Catalog;
@@ -32,11 +32,18 @@ const NAV_TURN = 1.0;
 const LASER_BEAMS = 360;
 const LASER_MAX = 8;
 
+type Point = { x: number; y: number };
+
+/** Where the dock approach starts: in front of the dock, facing it backwards. */
+const DOCK_APPROACH = { x: DOCK.x + 0.6, y: DOCK.y };
+
+// Every drive to a place follows `path`, planned around obstacles by
+// planPath (A* on the map), never a straight line through a wall.
 type Mode =
   | { kind: 'idle' }
-  | { kind: 'goal'; x: number; y: number; yaw: number }
-  | { kind: 'patrol'; index: number; loop: number; loops: number; paused: boolean }
-  | { kind: 'dock'; stage: 'approach' | 'back' }
+  | { kind: 'goal'; x: number; y: number; yaw: number; path: Point[] }
+  | { kind: 'patrol'; index: number; loop: number; loops: number; paused: boolean; path: Point[] | null }
+  | { kind: 'dock'; stage: 'approach' | 'back'; path: Point[] }
   | { kind: 'undock'; fromX: number; fromY: number };
 
 interface Joint { position: number; min: number; max: number; target: number | null; speed: number }
@@ -107,6 +114,8 @@ export class DemoBridge extends BridgeClient {
     claw: { position: 0.3, min: 0, max: 1.2, target: null, speed: 0.4 },
   };
   private tick = 0;
+  /** Moves refused because the body would hit an obstacle (for tests). */
+  bumps = 0;
 
   constructor() {
     super('demo:');
@@ -273,8 +282,10 @@ export class DemoBridge extends BridgeClient {
         if (!mine) return need('send a goal');
         const busy = this.busyBehavior();
         if (busy) return [false, `${busy} is running; STOP it first`];
+        const path = planPath(this.x, this.y, Number(args.x), Number(args.y));
+        if (!path) return [false, 'no path to that goal (blocked or inside an obstacle)'];
         this.endMode();
-        this.mode = { kind: 'goal', x: Number(args.x), y: Number(args.y), yaw: Number(args.yaw) };
+        this.mode = { kind: 'goal', x: Number(args.x), y: Number(args.y), yaw: Number(args.yaw), path };
         this.emit('/operator/goal', { header: header('map'), pose: { position: { x: args.x, y: args.y, z: 0 }, orientation: quat(Number(args.yaw)) } });
         return [true, 'goal sent'];
       }
@@ -308,12 +319,17 @@ export class DemoBridge extends BridgeClient {
       this.publishBehaviors();
       return [true, command === 'pause' ? 'patrol paused' : 'patrol continues'];
     }
+    let dockPath: Point[] | null = null;
+    if (id === 'dock') {
+      dockPath = planPath(this.x, this.y, DOCK_APPROACH.x, DOCK_APPROACH.y);
+      if (!dockPath) return [false, 'no path to the dock'];
+    }
     this.endMode();
     if (id === 'patrol') {
       const loops = Math.max(1, Math.min(20, Math.round(Number(args.args?.loops ?? 1))));
-      this.mode = { kind: 'patrol', index: 0, loop: 1, loops, paused: false };
+      this.mode = { kind: 'patrol', index: 0, loop: 1, loops, paused: false, path: null };
     } else if (id === 'dock') {
-      this.mode = { kind: 'dock', stage: 'approach' };
+      this.mode = { kind: 'dock', stage: 'approach', path: dockPath! };
     } else if (id === 'undock') {
       this.mode = { kind: 'undock', fromX: this.x, fromY: this.y };
     }
@@ -493,11 +509,14 @@ export class DemoBridge extends BridgeClient {
     this.w = ease(this.w, w, 3.0);
     const nx = this.x + Math.cos(this.yaw) * this.v * dt;
     const ny = this.y + Math.sin(this.yaw) * this.v * dt;
-    if (free(nx, ny) || !free(this.x, this.y)) {
+    // Never into an obstacle. A robot already touching one (put there with
+    // Set pose) may only move so that it touches no more.
+    if (free(nx, ny) || (!occupied(nx, ny) && bodyHits(nx, ny) <= bodyHits(this.x, this.y))) {
       this.x = nx;
       this.y = ny;
     } else {
       this.v = 0; // bumped into something
+      this.bumps++;
     }
     this.yaw = wrap(this.yaw + this.w * dt);
   }
@@ -506,15 +525,17 @@ export class DemoBridge extends BridgeClient {
   private autopilot(): [number, number] {
     const m = this.mode;
     if (m.kind === 'goal') {
-      const r = this.seek(m.x, m.y, m.yaw);
+      const r = this.follow(m.path, m.yaw);
       if (r === 'arrived') this.endMode();
       return r === 'arrived' ? [0, 0] : r;
     }
     if (m.kind === 'patrol') {
       if (m.paused) return [0, 0];
       const p = PATROL_ROUTE[m.index];
-      const r = this.seek(p.x, p.y, null);
+      m.path ??= planPath(this.x, this.y, p.x, p.y) ?? []; // no way: skip the waypoint
+      const r = this.follow(m.path, null);
       if (r !== 'arrived') return r;
+      m.path = null;
       m.index++;
       if (m.index >= PATROL_ROUTE.length) {
         m.index = 0;
@@ -528,7 +549,7 @@ export class DemoBridge extends BridgeClient {
     }
     if (m.kind === 'dock') {
       if (m.stage === 'approach') {
-        const r = this.seek(DOCK.x + 0.6, DOCK.y, DOCK.yaw);
+        const r = this.follow(m.path, DOCK.yaw);
         if (r === 'arrived') m.stage = 'back';
         return r === 'arrived' ? [0, 0] : r;
       }
@@ -548,6 +569,19 @@ export class DemoBridge extends BridgeClient {
     return [0, 0];
   }
 
+  /** Drive along `path` (consumed as reached), then turn to `yaw` (null: any). */
+  private follow(path: Point[], yaw: number | null): [number, number] | 'arrived' {
+    while (path.length) {
+      const last = path.length === 1;
+      const r = this.seek(path[0].x, path[0].y, last ? yaw : null);
+      if (r !== 'arrived') return r;
+      if (last) break;
+      path.shift();
+    }
+    path.length = 0;
+    return 'arrived';
+  }
+
   /** Turn toward (x, y), drive there, then turn to `yaw` (null: any heading). */
   private seek(x: number, y: number, yaw: number | null): [number, number] | 'arrived' {
     const dx = x - this.x;
@@ -556,7 +590,8 @@ export class DemoBridge extends BridgeClient {
     if (dist > 0.06) {
       const err = wrap(Math.atan2(dy, dx) - this.yaw);
       const w = Math.max(-NAV_TURN, Math.min(NAV_TURN, 2.5 * err));
-      const v = Math.abs(err) > 0.5 ? 0 : Math.min(NAV_SPEED, 0.8 * dist) * Math.cos(err);
+      // Turn on the spot unless nearly lined up, to stay on the planned line.
+      const v = Math.abs(err) > 0.3 ? 0 : Math.min(NAV_SPEED, 0.8 * dist) * Math.cos(err);
       return [v, w];
     }
     if (yaw === null) return 'arrived';
@@ -567,10 +602,10 @@ export class DemoBridge extends BridgeClient {
 
   private publishPlan(): void {
     const m = this.mode;
-    let target: { x: number; y: number }[] = [];
-    if (m.kind === 'goal') target = [{ x: m.x, y: m.y }];
-    else if (m.kind === 'patrol') target = PATROL_ROUTE.slice(m.index, m.index + 3);
-    else if (m.kind === 'dock') target = [{ x: DOCK.x + 0.6, y: DOCK.y }, DOCK];
+    let target: Point[] = [];
+    if (m.kind === 'goal') target = m.path;
+    else if (m.kind === 'patrol') target = m.path ?? [];
+    else if (m.kind === 'dock') target = m.stage === 'approach' ? [...m.path, DOCK] : [DOCK];
     const points = [{ x: this.x, y: this.y }, ...target];
     const poses: RosMessage[] = [];
     for (let i = 1; i < points.length; i++) {
