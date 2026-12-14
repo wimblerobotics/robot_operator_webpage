@@ -96,6 +96,29 @@ def test_json_hides_robot_endpoints(catalog):
     assert scan['topics'] == ['/operator/scan']
 
 
+def test_maps_and_latched_topics_never_go_stale(doc):
+    # Nav2 sends a costmap only when it changes: silence is not staleness.
+    d = copy.deepcopy(doc)
+    for e in d['displays']:
+        e['stale_after_s'] = 5.0
+    c = parse_catalog(d)
+    assert c.display('global_costmap').stale_after_s == 0
+    assert c.display('map').stale_after_s == 0
+    assert c.display('robot_model').stale_after_s == 0
+    assert c.display('robot_pose').stale_after_s == 0  # qos: latched
+    assert c.display('scan').stale_after_s == 5.0
+
+
+def test_scan_relay_reads_best_effort_source(catalog):
+    # Lidar drivers publish best effort; a reliable subscription gets nothing.
+    from rclpy.qos import ReliabilityPolicy
+    from robot_operator.operator_adapter import qos_for
+    src, dst, kind, rate = next(r for r in catalog.relays() if r[0] == '/scan')
+    assert (dst, kind, rate) == ('/operator/scan', 'sensor_data', 5.0)
+    sub, _ = qos_for(kind)
+    assert sub.reliability == ReliabilityPolicy.BEST_EFFORT
+
+
 def test_minimal_config_has_safe_defaults():
     c = parse_catalog({})
     assert c.network.address == '127.0.0.1'

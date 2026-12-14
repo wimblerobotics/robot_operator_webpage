@@ -68,7 +68,7 @@ export abstract class Display implements FrameListener {
   update(tf: TfTree, now: number): void {
     if (!this.enabled) return;
     if (this.lastMessageMs > 0) {
-      const stale = this.entry.stale_after_s > 0
+      const stale = this.goesStale && this.entry.stale_after_s > 0
         && now - this.lastMessageMs > this.entry.stale_after_s * 1000;
       this.setState(stale ? 'stale' : 'ok');
     }
@@ -94,6 +94,12 @@ export abstract class Display implements FrameListener {
    * looked half a metre off and mis-scaled.
    */
   protected floorZ: number | null = null;
+
+  /**
+   * False for data published only when it changes (maps, costmaps, the
+   * robot description): a quiet topic is unchanged, not stale.
+   */
+  protected goesStale = true;
 
   protected abstract onMessage(msg: RosMessage, topic: string): void;
 

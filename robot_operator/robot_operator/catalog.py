@@ -349,6 +349,17 @@ def _parse_navigation(e: dict[str, Any] | None) -> Navigation | None:
         raise CatalogError(f'navigation: {err}') from err
 
 
+# Published only when they change (a map, a costmap with nothing new, a
+# robot description): silence means "unchanged", never "stale".
+ON_CHANGE_TYPES = ('OccupancyGrid', 'RobotModel')
+
+
+def _stale_after(e: dict[str, Any], kind: str, qos: str) -> float:
+    if kind in ON_CHANGE_TYPES or qos == 'latched':
+        return 0.0
+    return float(e.get('stale_after_s', 2.0))
+
+
 def _parse_display(e: dict[str, Any]) -> Display:
     did = _require(e, 'id', 'display')
     where = f'display {did!r}'
@@ -368,7 +379,7 @@ def _parse_display(e: dict[str, Any]) -> Display:
     return Display(
         id=did, name=_require(e, 'name', where), section='displays', type=kind,
         topics=tuple(_check_topic(t) for t in topics), qos=qos,
-        stale_after_s=float(e.get('stale_after_s', 2.0)),
+        stale_after_s=_stale_after(e, kind, qos),
         max_rate_hz=_rate(e, where), options=options,
         default_enabled=bool(e.get('default_enabled', False)))
 

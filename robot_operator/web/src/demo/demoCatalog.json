@@ -61,7 +61,7 @@
     "alpha": 0.4
    },
    "section": "displays",
-   "stale_after_s": 5.0,
+   "stale_after_s": 0.0,
    "topics": [
     "/global_costmap/costmap",
     "/global_costmap/costmap_updates"

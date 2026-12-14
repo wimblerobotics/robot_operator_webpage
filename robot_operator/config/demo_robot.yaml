@@ -42,8 +42,8 @@ displays:
     name: Global costmap
     type: OccupancyGrid
     topics: [/global_costmap/costmap, /global_costmap/costmap_updates]
-    qos: reliable
-    stale_after_s: 5.0
+    qos: latched
+    stale_after_s: 0
     options: {alpha: 0.4}
     default_enabled: false
   - id: robot_model

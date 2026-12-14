@@ -66,7 +66,9 @@ status:
 #                   exposes only that copy. Use it for anything fast
 #                   (scans, clouds, odometry). Omit for latched topics and
 #                   costmap update streams, which must not lose messages.
-#   stale_after_s   grey the display out after this long without data (0 = never)
+#   stale_after_s   grey the display out after this long without data (0 = never).
+#                   Ignored (always 0) for OccupancyGrid, RobotModel and latched
+#                   topics: they publish only on change, so silence is normal.
 #   options         user-editable defaults: color, size (m), alpha (0-1)
 #   default_enabled on in a fresh layout
 displays:
@@ -82,8 +84,8 @@ displays:
     name: Global costmap
     type: OccupancyGrid
     topics: [/global_costmap/costmap, /global_costmap/costmap_updates]
-    qos: reliable
-    stale_after_s: 5.0
+    qos: latched
+    stale_after_s: 0
     options: {alpha: 0.4}
     default_enabled: false
   - id: robot_model

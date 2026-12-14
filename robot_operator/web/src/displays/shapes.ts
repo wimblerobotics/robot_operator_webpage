@@ -103,6 +103,7 @@ export class PoseDisplay extends Display {
 export class RobotModelDisplay extends Display {
   static readonly RADIUS = 0.24;
   private readonly footprint = new THREE.Group();
+  protected goesStale = false; // the description is latched, sent once
   private readonly links: THREE.Object3D[] = [];
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private description = '';
