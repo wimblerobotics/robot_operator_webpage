@@ -133,7 +133,7 @@ Display entries:
 | `topics` | one or more topics (an OccupancyGrid's second topic is its `_updates` stream) |
 | `qos` | `sensor_data`, `reliable` or `latched`: the source topic's QoS |
 | `max_rate_hz` | republish through the adapter at most this often; the bridge then carries only the copy. Use it for anything fast; omit it for latched topics and update streams |
-| `stale_after_s` | grey the display out after this long without data (0 = never). Always 0 for `OccupancyGrid`, `RobotModel` and `qos: latched`: they publish only on change |
+| `stale_after_s` | grey the display out after this long without data (0 = never). Defaults to 0 for `OccupancyGrid`, `RobotModel` and `qos: latched` (they publish only on change), else 2. Set it on a costmap your robot republishes steadily to see when Nav2 stops |
 | `options` | defaults the user can change: `color`, `size` (m), `alpha` |
 | `default_enabled` | on in a fresh layout |
 

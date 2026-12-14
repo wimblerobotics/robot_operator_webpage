@@ -96,17 +96,21 @@ def test_json_hides_robot_endpoints(catalog):
     assert scan['topics'] == ['/operator/scan']
 
 
-def test_maps_and_latched_topics_never_go_stale(doc):
-    # Nav2 sends a costmap only when it changes: silence is not staleness.
+def test_maps_and_latched_topics_never_go_stale_unless_configured(doc):
+    # Nav2 may send a costmap only when it changes: silence is not staleness.
     d = copy.deepcopy(doc)
     for e in d['displays']:
-        e['stale_after_s'] = 5.0
+        e.pop('stale_after_s', None)
     c = parse_catalog(d)
     assert c.display('global_costmap').stale_after_s == 0
     assert c.display('map').stale_after_s == 0
     assert c.display('robot_model').stale_after_s == 0
     assert c.display('robot_pose').stale_after_s == 0  # qos: latched
-    assert c.display('scan').stale_after_s == 5.0
+    assert c.display('scan').stale_after_s == 2.0
+    # An explicit value wins (a costmap republished every second).
+    for e in d['displays']:
+        e['stale_after_s'] = 5.0
+    assert parse_catalog(d).display('global_costmap').stale_after_s == 5.0
 
 
 def test_scan_relay_reads_best_effort_source(catalog):

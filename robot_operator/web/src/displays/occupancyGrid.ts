@@ -41,9 +41,6 @@ export class OccupancyGridDisplay extends Display {
   private readonly palette: Palette;
   private readonly z: number;
   onFirstGrid?: (centerX: number, centerY: number) => void;
-  // Nav2 sends a whole costmap rarely and then updates only where it
-  // changed; an unchanged map sends nothing and must not read as stale.
-  protected goesStale = false;
 
   constructor(entry: DisplayEntry, bridge: BridgeClient) {
     super(entry, bridge);

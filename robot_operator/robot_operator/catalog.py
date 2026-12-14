@@ -350,14 +350,20 @@ def _parse_navigation(e: dict[str, Any] | None) -> Navigation | None:
 
 
 # Published only when they change (a map, a costmap with nothing new, a
-# robot description): silence means "unchanged", never "stale".
+# robot description): silence means "unchanged", so they never go stale
+# unless the entry sets stale_after_s.
 ON_CHANGE_TYPES = ('OccupancyGrid', 'RobotModel')
 
 
 def _stale_after(e: dict[str, Any], kind: str, qos: str) -> float:
-    if kind in ON_CHANGE_TYPES or qos == 'latched':
-        return 0.0
-    return float(e.get('stale_after_s', 2.0))
+    """Seconds without data before the app greys a display out (0 = never).
+
+    An explicit `stale_after_s` wins: a costmap that a robot republishes
+    every second (Nav2 publish_frequency) going silent does mean Nav2 stopped.
+    """
+    if 'stale_after_s' in e:
+        return float(e['stale_after_s'])
+    return 0.0 if kind in ON_CHANGE_TYPES or qos == 'latched' else 2.0
 
 
 def _parse_display(e: dict[str, Any]) -> Display:
