@@ -7,9 +7,17 @@
 
 import * as THREE from 'three';
 import type { RosMessage } from '../bridge';
+import { FOV_DEG } from '../viewer';
 import { Display } from './display';
 
 const FLOAT32 = 7;
+// three.js sizes attenuated points as `size * (viewport height / 2) / depth`,
+// which is tan(fov / 2) of a true world size: with the viewer's 50 deg
+// field of view a 9 cm option drew 4 cm dots. Scale so `size` is metres.
+const POINT_SCALE = 1 / Math.tan((FOV_DEG / 2) * (Math.PI / 180));
+// Drawn after the (transparent) map and costmap layers, so they never cover
+// the points: opaque points without a depth write were painted over.
+const POINTS_RENDER_ORDER = 10;
 
 abstract class PointsDisplay extends Display {
   private readonly clouds = new Map<string, THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>>();
@@ -19,8 +27,11 @@ abstract class PointsDisplay extends Display {
   protected onMessage(msg: RosMessage, topic: string): void {
     let cloud = this.clouds.get(topic);
     if (!cloud) {
-      const material = new THREE.PointsMaterial({ sizeAttenuation: true, depthWrite: false });
+      const material = new THREE.PointsMaterial({
+        sizeAttenuation: true, depthWrite: false, transparent: true,
+      });
       cloud = new THREE.Points(new THREE.BufferGeometry(), material);
+      cloud.renderOrder = POINTS_RENDER_ORDER;
       this.clouds.set(topic, cloud);
       this.applyOptions();
     }
@@ -33,7 +44,7 @@ abstract class PointsDisplay extends Display {
   protected applyOptions(): void {
     for (const c of this.clouds.values()) {
       c.material.color.copy(this.color('#ff4040'));
-      c.material.size = this.options.size ?? 0.03;
+      c.material.size = (this.options.size ?? 0.03) * POINT_SCALE;
     }
   }
 

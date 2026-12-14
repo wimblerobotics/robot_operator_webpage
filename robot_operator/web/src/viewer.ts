@@ -12,6 +12,8 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import type { TfTree } from './tf';
 
 export type ViewMode = 'top' | 'orbit' | 'follow';
+/** Vertical field of view of the view's camera (degrees). */
+export const FOV_DEG = 50;
 export let ROBOT_FRAME = 'base_link';
 
 /** Use the robot's body frame (config robot.base_frame). */
@@ -57,7 +59,7 @@ export class Viewer {
   readonly restoredView: boolean;
 
   constructor(private readonly container: HTMLElement, private readonly tf: TfTree) {
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 500);
+    this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.05, 500);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(0, 0, 12);
 
