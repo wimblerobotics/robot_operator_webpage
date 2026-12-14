@@ -30,6 +30,24 @@ npm run dev
 
 Then open <http://localhost:5173/?demo=1>.
 
+### What the demo does and doesn't simulate
+
+The demo is a stand-in so you can learn the page; don't judge your robot by it.
+
+- **Simulated:** a made-up flat, a lidar and front camera ray-cast against
+  it, a battery, a control lock and dead-man like the adapter's, and a
+  gripper whose joints just follow the sticks.
+- **Navigation** is a simple grid A* planner on the map with a fixed 25 cm
+  clearance, followed by turn-then-drive. It is not Nav2: there are no real
+  costmaps (the costmap shown is computed once from the map), no local
+  planner, no recoveries and no localization (the pose is simply true).
+- **Docking** is scripted: plan to a point in front of the dock, then back
+  straight on. Patrol is a fixed list of waypoints.
+- **Collisions** are not physically modelled. A move that would put the
+  robot's circle into a wall is simply refused.
+- **Nothing reaches ROS.** The demo opens no connection to a robot or bridge, and
+  snapshots are not saved.
+
 ## About the pictures
 
 Every picture in this manual is a real screenshot of the page in demo mode.
