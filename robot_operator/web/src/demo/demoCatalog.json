@@ -265,6 +265,7 @@
    "robot_pose"
   ]
  },
+ "messages": null,
  "navigation": true,
  "rearm": true,
  "robot": {

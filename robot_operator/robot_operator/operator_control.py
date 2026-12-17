@@ -46,6 +46,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from robot_operator.catalog import Catalog
+from robot_operator.messages import message_answer
 from robot_operator.navigation import (
     initialpose_covariance, pose_from_args, PoseError, yaw_quaternion)
 from robot_operator.operator_behaviors import OperatorBehaviors
@@ -102,6 +103,10 @@ class OperatorControl:
                         for a in stop_actions}
         self._navigation = catalog.navigation
         self._goal_pub = node.create_publisher(PoseStamped, '/operator/goal', latched)
+        # Messages window answers, forwarded to the robot's notifier.
+        self._messages = catalog.messages
+        self._answer_pub = node.create_publisher(
+            String, catalog.messages.answer_topic, 10) if catalog.messages else None
         self._initialpose_pub = None
         self._nav = None
         if self._navigation is not None:
@@ -165,6 +170,7 @@ class OperatorControl:
             'set_goal': self._set_goal,
             'estop': self._estop_command,
             'ping': self._ping,
+            **({'message_answer': self._message_answer} if self._messages else {}),
             **self.behaviors.handlers(),
             **({'gripper_home': self.gripper.home,
                 'gripper_reset': self.gripper.reset} if self.gripper else {}),
@@ -189,6 +195,15 @@ class OperatorControl:
             self._log.error(f'operator app: {request.command} failed: {e!r}')
             response.success, response.message = False, f'{request.command} failed: {e}'
         return response
+
+    def _message_answer(self, client_id: str, args: dict) -> tuple[bool, str]:
+        owner = self.lock.is_owner(client_id)
+        ok, message, payload = message_answer(
+            self._messages, args, owner, self.lock.owner.name if owner else '')
+        if ok:
+            self._answer_pub.publish(String(data=payload))
+            self._log.info(f'operator app: message answer {payload}')
+        return ok, message
 
     def _take_control(self, client_id: str, args: dict) -> tuple[bool, str]:
         if not client_id:

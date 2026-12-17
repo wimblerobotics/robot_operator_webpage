@@ -8,6 +8,7 @@ export interface DisplayOptions {
   color?: string;
   size?: number;
   alpha?: number;
+  rotate_deg?: number; // images: 180 for a camera mounted upside down
 }
 
 export interface DisplayEntry {
@@ -84,6 +85,12 @@ export interface Catalog {
     joints: GripperJoint[]; sticks: GripperStick[]; resets?: GripperReset[]; camera_device?: string | null;
   } | null;
   snapshots: { cameras: SnapshotCamera[] } | null;
+  messages: {
+    history_topic: string;
+    view_actions: string[];
+    control_actions: string[];
+    quick: { label: string; action: string; args: string }[];
+  } | null;
 }
 
 /** A camera the robot can snapshot; `images` are its widgets' display ids. */

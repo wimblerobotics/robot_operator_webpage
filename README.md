@@ -3,7 +3,7 @@
 A web operator app for ROS 2 robots. Open a page on an iPad, iPhone or Mac
 (any modern browser works) and you get the robot's map, lidar, path, robot
 model and camera pictures in a 3-D view, its battery and status, and, once
-you take control, a drive stick, STOP and E-STOP, "set pose" and "set goal"
+you take control, a drive stick, STOP and DISARM / ARM, "set pose" and "set goal"
 by press-and-drag, buttons for behaviors such as patrol, dock and undock,
 optional gripper sticks, and camera snapshots.
 
@@ -120,6 +120,7 @@ in your `twist_mux` (or equivalent).
 | `behaviors`, `docked_topic` | buttons that call a service or send an action goal | yes |
 | `snapshots` | cameras the robot can save pictures from | yes |
 | `gripper` | jog sticks for trajectory-controller and parallel-gripper joints | yes |
+| `messages` | the robot's chat conversation (Telegram, ...), answerable from the page | yes |
 
 Every field is described in [robot_operator/README.md](robot_operator/README.md#configuration)
 and commented in [example_robot.yaml](robot_operator/config/example_robot.yaml).
@@ -129,7 +130,7 @@ section, including a gripper.
 ## Security model (read before opening it to your network)
 
 - **There is no login.** Anyone who can reach the page can watch the robot,
-  and anyone can press STOP or E-STOP (stopping is always allowed). Driving,
+  and anyone can press STOP or DISARM (stopping is always allowed). Driving,
   goals, behaviors and the gripper need *control*, which any page can take
   with one button. Treat network access as permission to drive.
 - The default address is 127.0.0.1, which nothing else can reach. Use

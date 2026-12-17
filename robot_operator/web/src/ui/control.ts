@@ -86,13 +86,15 @@ export class ControlPanel {
   private readonly angularLabel: HTMLElement;
 
   constructor(private readonly bridge: BridgeClient) {
-    this.estopButton = el('button', { class: 'estop', title: 'Emergency stop: drives stop and stay off until re-armed' }, 'E-STOP');
+    // DISARM while the drives can move, ARM while the E-Stop holds them (when
+    // the config gives its state topic): the label says what a click does.
+    this.estopButton = el('button', { class: 'estop', title: 'Disarm: drives stop and stay off until armed' }, 'DISARM');
     this.stopButton = el('button', { class: 'stop', title: 'Stop driving, cancel goals and behaviors (Esc)' }, 'STOP');
     this.titleButtons = el('div', { class: 'safety-buttons' }, this.stopButton, this.estopButton);
 
     this.ownerText = el('p', { class: 'owner muted' }, 'Nobody has control.');
     this.takeButton = el('button', { class: 'take' }, 'Take control');
-    this.rearmButton = el('button', { class: 'rearm', hidden: '' }, 'Re-arm drives…');
+    this.rearmButton = el('button', { class: 'rearm', hidden: '' }, 'Arm drives…');
     this.knob = el('div', { class: 'knob' });
     this.padNote = el('span', { class: 'pad-note' }, 'Take control to drive');
     this.pad = el('div', { class: 'stick', 'aria-label': 'Drive stick' }, this.knob, this.padNote);
@@ -162,14 +164,14 @@ export class ControlPanel {
       this.render();
     });
 
-    this.estopButton.addEventListener('click', () => this.estop());
+    this.estopButton.addEventListener('click', () => void this.estopClicked());
     this.stopButton.addEventListener('click', () => this.stop());
     this.takeButton.addEventListener('click', () => {
       if (this.haveControl) void this.command('release_control');
       else void this.command('take_control', { name: this.deviceName });
     });
     this.rearmButton.addEventListener('click', async () => {
-      if (await ask('Re-arm the drives? The robot can move again.', 'Re-arm')) void this.command('rearm');
+      if (await ask('Arm the drives? The robot can move again.', 'Arm')) void this.command('rearm');
     });
     this.linearSlider.addEventListener('input', () => this.speedsChanged());
     this.angularSlider.addEventListener('input', () => this.speedsChanged());
@@ -291,6 +293,20 @@ export class ControlPanel {
     this.angularLabel.textContent = `${this.angularCap.toFixed(1)} rad/s`;
   }
 
+  private async estopClicked(): Promise<void> {
+    if (!(this.estopOn && this.canRearm)) {
+      this.estop();
+      return;
+    }
+    // Arming lets the robot move again: it needs control and a
+    // confirmation, so a double tap on DISARM cannot arm.
+    if (!this.haveControl) {
+      toast('Take control to arm the drives.', 5000);
+      return;
+    }
+    if (await ask('Arm the drives? The robot can move again.', 'Arm')) void this.command('rearm');
+  }
+
   private estop(): void {
     // Two paths at once: straight to the robot's E-Stop service, which
     // works without operator_adapter, and through the adapter, whose
@@ -305,8 +321,8 @@ export class ControlPanel {
       { client_id: this.clientId, command: 'estop', args_json: '' }, ESTOP_TIMEOUT_MS);
     const ok = (p: Promise<RosMessage>) => p.then((r) => (r.success ? r : Promise.reject(new Error(r.message))));
     Promise.any([ok(direct), ok(viaAdapter)])
-      .then(() => toast(this.estopService ? 'E-Stop on: drives held.' : 'Stopped (this robot has no E-Stop service).'))
-      .catch((e: AggregateError) => toast(`E-Stop FAILED: ${e.errors.map((x: Error) => x.message).join('; ')}`, 10000));
+      .then(() => toast(this.estopService ? 'Disarmed: drives held.' : 'Stopped (this robot has no E-Stop service).'))
+      .catch((e: AggregateError) => toast(`DISARM FAILED: ${e.errors.map((x: Error) => x.message).join('; ')}`, 10000));
   }
 
   private stop(): void {
@@ -345,10 +361,18 @@ export class ControlPanel {
     // Re-arm shows while the E-Stop is on (the adapter releases it and
     // calls the optional drive re-arm service).
     this.rearmButton.hidden = !(mine && this.canRearm && this.estopOn);
-    this.estopButton.classList.toggle('active', this.estopOn);
-    this.estopButton.textContent = this.estopOn ? 'E-STOPPED' : 'E-STOP';
+    // ARM only when the page knows the E-Stop is on (estop_state_topic) and
+    // the adapter can release it; otherwise DISARMED (held, no app re-arm).
+    const canArm = this.estopOn && this.canRearm;
+    this.estopButton.classList.toggle('arm', canArm);
+    this.estopButton.classList.toggle('active', this.estopOn && !canArm);
+    this.estopButton.textContent = canArm ? 'ARM' : this.estopOn ? 'DISARMED' : 'DISARM';
+    this.estopButton.title = canArm
+      ? (mine ? 'Arm the drives: the robot can move again' : 'Drives held; take control to arm')
+      : this.estopService ? 'Disarm: drives stop and stay off until armed'
+        : 'This robot has no E-Stop service: stops like STOP';
     this.pad.classList.toggle('disabled', !mine || this.estopOn);
-    this.padNote.textContent = !mine ? 'Take control to drive' : this.estopOn ? 'E-Stop on' : '';
+    this.padNote.textContent = !mine ? 'Take control to drive' : this.estopOn ? 'Disarmed' : '';
     this.onControlText?.(mine ? 'you drive' : other ? `${other} drives` : 'view only');
     this.onOwnerChange?.(mine);
     for (const f of this.ownerListeners) f(mine);

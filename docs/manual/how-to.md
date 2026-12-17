@@ -90,9 +90,9 @@ probably running. Stop or finish it first.
 5. On a computer you can use the arrow keys (or W A S D) instead. **Esc**
    is STOP.
 6. Something wrong? Press **STOP**. For anything serious, press
-   **E-STOP** (and the robot's own emergency button if you can reach it).
-   After an E-STOP, check the robot, then press **Re-arm drives…** and
-   confirm before driving again.
+   **DISARM** (and the robot's own emergency button if you can reach it).
+   Afterwards, check the robot, then press **ARM** and confirm before
+   driving again.
 
    ![E-Stop on, with Re-arm](images/estop.png)
 
@@ -218,6 +218,6 @@ An iPad screen recording doesn't show your fingers. To show them:
     [security model](../../README.md#security-model-read-before-opening-it-to-your-network)
     explains this in full.
 11. **Test the stops before anything else**: take control, drive slowly,
-    let go (the robot should stop), press STOP while driving, press E-STOP
-    and re-arm, and close the page while driving (the robot should stop
+    let go (the robot should stop), press STOP while driving, press DISARM
+    and ARM, and close the page while driving (the robot should stop
     within a third of a second).

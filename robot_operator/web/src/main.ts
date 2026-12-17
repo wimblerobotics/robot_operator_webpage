@@ -30,10 +30,11 @@ import { StatusView } from './ui/status';
 import { TouchOverlay, touchesEnabled } from './ui/touches';
 import { setFixedFrame } from './tf';
 import { setRobotFrame, Viewer, type ViewMode } from './viewer';
+import { MessagesWindow } from './ui/messages';
 import { DemoBridge } from './demo/demoBridge';
 
 const BRIDGE_PORT = 8765;
-const WINDOWS = ['Map', 'Status'] as const;
+const WINDOWS = ['Map', 'Status', 'Messages'] as const;
 
 async function bridgeUrl(): Promise<string> {
   const param = new URLSearchParams(location.search).get('bridge');
@@ -92,7 +93,11 @@ async function build(): Promise<void> {
   const right = el('aside', { class: 'panel right' }, control.section);
   const rviz = el('main', { class: 'window rviz' }, left, viewBox, right);
   const statusWindow = el('main', { class: 'window status-window', hidden: '' }, status.page);
-  app.append(titlebar, status.strip, rviz, statusWindow, tabs);
+  const messages = new MessagesWindow(control, bridge);
+  const messagesTab = tabs.querySelector<HTMLElement>('[data-window="Messages"]');
+  if (messagesTab) messagesTab.hidden = true; // until the catalog has a messages section
+  messages.onPending = (pending) => messagesTab?.classList.toggle('pending', pending);
+  app.append(titlebar, status.strip, rviz, statusWindow, messages.element, tabs);
 
   // Panels: open by default on a wide screen (Mac, iPad landscape), drawers on a phone.
   const wide = window.matchMedia('(min-width: 1100px)').matches;
@@ -114,6 +119,7 @@ async function build(): Promise<void> {
     for (const b of tabs.children) b.classList.toggle('active', (b as HTMLElement).dataset.window === w);
     rviz.hidden = w !== 'Map';
     statusWindow.hidden = w !== 'Status';
+    messages.element.hidden = w !== 'Messages';
     app.classList.toggle('other-window', w !== 'Map');
   });
 
@@ -155,6 +161,7 @@ async function build(): Promise<void> {
     behaviors.setCatalog(catalog);
     gripper.setCatalog(catalog);
     snapshots.setCatalog(catalog); // before the image widgets: they ask for shutters
+    if (messagesTab) messagesTab.hidden = !messages.setCatalog(catalog);
     const gripperCamera = new GripperCameraView(catalog, bridge, imageOverlay);
     refreshGripperCamera = () =>
       gripperCamera.show(gripper.open && app.classList.contains('right-open'));

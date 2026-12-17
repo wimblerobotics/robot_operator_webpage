@@ -4,7 +4,7 @@
 
 ![The whole page, numbered](images/overview.png)
 
-1. **Title bar**: the robot's name and battery, the view, STOP and E-STOP.
+1. **Title bar**: the robot's name and battery, the view, STOP and DISARM / ARM.
 2. **Status strip**: the connection, what the robot is doing, and who is driving.
 3. **Displays panel**: what is drawn in the view.
 4. **The view**: the map, the robot and everything else, in 3-D.
@@ -22,7 +22,7 @@ Contents:
 - [Displays panel](#displays-panel)
 - [The view](#the-view)
 - [Controls: taking control](#controls-taking-control)
-- [STOP and E-STOP](#stop-and-e-stop)
+- [STOP and DISARM / ARM](#stop-and-disarm--arm)
 - [Driving: the stick, the keyboard and the speed sliders](#driving-the-stick-the-keyboard-and-the-speed-sliders)
 - [Navigate: Set pose and Set goal](#navigate-set-pose-and-set-goal)
 - [Behaviors](#behaviors)
@@ -51,8 +51,8 @@ Contents:
 6. **📷 Snapshot** asks the robot to save camera pictures. See
    [Cameras and snapshots](#cameras-and-snapshots). It only appears if
    the robot has snapshot cameras.
-7. **STOP** stops the robot. See [STOP and E-STOP](#stop-and-e-stop).
-8. **E-STOP** holds the drives. See [STOP and E-STOP](#stop-and-e-stop).
+7. **STOP** stops the robot. See [STOP and DISARM / ARM](#stop-and-disarm--arm).
+8. **DISARM** holds the drives; it reads **ARM** while they are held. See [STOP and DISARM / ARM](#stop-and-disarm--arm).
 9. **⚙** opens or closes the Controls panel.
 
 While a behavior that can be paused is running, a blue **PAUSE** (or
@@ -70,7 +70,7 @@ The status strip is one line of short facts, separated by dots:
   [Link status](#link-status-and-what-happens-when-wi-fi-drops).
 - **What the robot is doing**: *idle*, or the running behavior and its
   state, for example *patrol: loop 1 of 2*. You may also see
-  **E-STOPPED** in red.
+  **DISARMED** in red.
 - **Status items from the config**, for example *Mode: demo*. A yes/no
   item, such as *Localized*, appears only when something is wrong (in
   amber).
@@ -189,23 +189,29 @@ control at a time.
   sleeps, Wi-Fi drops), the robot takes control away from it. You have to
   press **Take control** again; control is never handed back by itself.
 
-## STOP and E-STOP
+## STOP and DISARM / ARM
 
-**Any** device can press these, even without control.
+**Any** device can press STOP and DISARM, even without control.
 
 - **STOP** (amber) stops the robot right now. It also cancels a running
   goal and stops every behavior and the gripper. The robot can be driven
   again straight away.
-- **E-STOP** (red) does everything STOP does, and also tells the robot
-  to hold its drives (if the robot has an E-Stop service). The button then
-  reads **E-STOPPED** (1). Driving is blocked until someone with control
-  presses **Re-arm drives…** (2) and confirms:
+- **DISARM** (red) does everything STOP does, and also tells the robot
+  to hold its drives (if the robot has an E-Stop service). The button's
+  label always says what a click does: while the drives are held it reads
+  **ARM** (green). Driving is blocked until someone with control presses
+  **ARM** (or **Arm drives…** in the Drive section) and confirms. Without
+  control, ARM only says to take control, so a double tap cannot disarm
+  and arm again. If the robot does not report its E-Stop state
+  (`estop_state_topic`), the button always reads DISARM; if the page
+  cannot release it, it reads **DISARMED**. (The pictures below still
+  show the old E-STOP label.)
 
   ![E-Stop on](images/estop.png)
 
   ![Re-arm confirmation](images/confirm-rearm.png)
 
-  If the robot has no E-Stop service, E-STOP does the same as STOP, and
+  If the robot has no E-Stop service, DISARM does the same as STOP, and
   the page says so.
 
 - **Esc** on a keyboard is STOP.

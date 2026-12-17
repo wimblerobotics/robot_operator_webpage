@@ -179,6 +179,23 @@ input.switch:checked::after { left: 21px; }
 button.stop { background: #b26a00; }
 button.estop { background: #c62828; letter-spacing: 0.5px; }
 button.estop.active { background: #7f0000; box-shadow: 0 0 0 3px #ff5252 inset; }
+button.estop.arm { background: var(--ok); }
+/* Messages window (SPEC-FEAT-OPAPP-001 §10) */
+.window.messages:not([hidden]) { display: flex; flex-direction: column; min-height: 0; }
+.messages-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.message { max-width: min(640px, 92%); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.message.robot { align-self: flex-start; }
+.message.reply { align-self: flex-end; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.message.question { border-color: var(--warn); }
+.message .meta { font-size: 0.8em; margin-bottom: 2px; }
+.message .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message .control-buttons { margin-top: 6px; }
+.message button.disabled { opacity: 0.5; }
+.message .answered, .message .photo-note { font-size: 0.85em; margin-top: 4px; }
+.messages-bar { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.messages-form { display: flex; gap: 6px; }
+.messages-form input { flex: 1; min-width: 0; }
+.window-tabs button.pending::after { content: ' ●'; color: var(--warn); }
 .control .owner { margin: 8px 10px; }
 .control-buttons { display: flex; gap: 6px; padding: 0 10px; flex-wrap: wrap; }
 .control-buttons button { flex: 1; }

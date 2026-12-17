@@ -81,8 +81,8 @@ Rules the adapter enforces:
   sending at once. Your mux's own timeout is the second layer.
 - **E-Stop twice.** The page calls `safety.estop_service` directly through
   the bridge (works even if the adapter is busy) and also sends `estop` to
-  the adapter; the first success is reported. Re-arm goes only through the
-  adapter, so it needs control.
+  the adapter; the first success is reported. ARM goes only through the
+  adapter, so it needs control and a confirmation.
 - **No straight paths.** The bridge whitelists only the E-Stop service and
   the adapter's `/operator/...` services, and pages may publish only the
   stick topics. Behavior and Nav2 endpoints never reach a page.
@@ -117,7 +117,7 @@ error stops the launch with a message naming the field.
 | Field | Meaning |
 |---|---|
 | `battery_topic` | `sensor_msgs/BatteryState`: `percentage` (0-1) fills the gauge (red → green), `voltage` and `current` show on wide screens, `power_supply_status` CHARGING/FULL adds ⚡, under 20 % adds LOW |
-| `estop_state_topic` | `std_msgs/Bool`, true while engaged: the E-STOP button reads E-STOPPED and Re-arm appears |
+| `estop_state_topic` | `std_msgs/Bool`, true while engaged: the DISARM button reads ARM (or DISARMED if nothing can release it) and Arm drives… appears |
 | `items` | list of `{name, topic, type: bool or string}`. A `string` item shows `name: text`. A `bool` item shows `alert` (amber) while the value equals `alert_when` (default true), and nothing otherwise |
 | `extra_topics` | more topics the page may read (always: `/tf`, `/tf_static`) |
 
@@ -139,7 +139,7 @@ Display entries:
 
 `images` groups compressed camera topics by device:
 `- device: Front camera` with `types: [{id, name, topic, max_rate_hz,
-stale_after_s, default_enabled}]`. Only `.../compressed` topics are
+stale_after_s, default_enabled, rotate_deg}]` (`rotate_deg: 180` turns a camera mounted upside down upright). Only `.../compressed` topics are
 accepted, so a raw stream never goes over Wi-Fi.
 
 `layouts` maps a name to a list of display ids. Each device starts with
@@ -160,8 +160,8 @@ these; changes are saved on the device.
 
 | Field | Meaning |
 |---|---|
-| `estop_service` | `std_srvs/SetBool` (true engages). Leave empty if the robot has none: E-STOP then does what STOP does |
-| `rearm_service` | `std_srvs/SetBool` called with true on Re-arm, for drives that latch faults separately |
+| `estop_service` | `std_srvs/SetBool` (true engages). Leave empty if the robot has none: DISARM then does what STOP does |
+| `rearm_service` | `std_srvs/SetBool` called with true on ARM, for drives that latch faults separately |
 | `cancel_actions` | actions whose goals STOP cancels (all goals), e.g. `/navigate_to_pose` |
 
 ### `navigation`
@@ -234,6 +234,34 @@ record (camera and robot map pose from TF at the image's stamp, AMCL
 covariance if `/amcl_pose` is published, intrinsics, detections, gripper
 joint positions, label) and a line in the day's `index.jsonl`. Any page may
 ask; nothing moves.
+
+### `messages`
+
+Optional: a **Messages** tab with the robot's chat-style conversation
+(Telegram, Slack, ...), for a robot whose notifier already asks its owner
+questions with buttons. The page shows every message and answer and lets a
+tablet answer too; the notifier treats an answer like one of its own buttons.
+
+```yaml
+messages:
+  history_topic: /notifier/messages   # std_msgs/String JSON, latched (below)
+  answer_topic: /notifier/answer      # std_msgs/String JSON {action, args, user}
+  view_actions: [ok, status, photo]   # any page; must move nothing
+  control_actions: [retry, stop, dock]  # need control
+  quick:                              # buttons under the conversation
+    - {label: Status, action: status}
+    - {label: Photo, action: photo, args: front}
+```
+
+`history_topic` carries `{"messages": [...]}`, newest last; each entry has
+`id`, `time` (Unix seconds), `from` (`robot` or the user who answered),
+`text`, `buttons` (rows of `[label, action]`), `photo` (true when the chat
+got a picture; the page shows a note, not the picture), `question` and
+`answered` (empty, or `"<button> (<who>)"` once answered). The page sends
+`message_answer` to the adapter, which refuses actions not listed, needs
+control for `control_actions`, and publishes `{"action", "args", "user"}` on
+`answer_topic` (`args` at most 40 letters, digits, spaces, `_ . -`). The tab
+shows a dot while a question waits. Without the section the tab is hidden.
 
 ### `gripper`
 

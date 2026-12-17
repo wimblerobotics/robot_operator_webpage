@@ -241,5 +241,16 @@ snapshots:
       images: [front_rgb]
 
 # ---------------------------------------------------------------------------
+# Messages (optional): the robot's chat conversation (Telegram, ...) in a
+# Messages tab, answerable from the page. See README "messages".
+# messages:
+#   history_topic: /notifier/messages
+#   answer_topic: /notifier/answer
+#   view_actions: [ok, status]
+#   control_actions: [retry, stop]
+#   quick:
+#     - {label: Status, action: status}
+
+# ---------------------------------------------------------------------------
 # Gripper (optional). See config/example_gripper.yaml for a full example.
 # gripper: ...

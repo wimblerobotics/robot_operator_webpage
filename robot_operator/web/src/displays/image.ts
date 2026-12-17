@@ -28,6 +28,7 @@ export class ImageDisplay extends Display {
     this.element.hidden = true;
     this.img = document.createElement('img');
     this.img.alt = entry.name;
+    if (entry.options?.rotate_deg === 180) this.img.style.transform = 'rotate(180deg)';
     const caption = document.createElement('figcaption');
     caption.textContent = `${entry.device ?? ''} ${entry.name}`.trim();
     this.element.append(this.img, caption);

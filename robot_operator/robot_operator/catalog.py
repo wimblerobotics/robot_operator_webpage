@@ -21,6 +21,7 @@ from typing import Any
 
 from robot_operator.behaviors import BehaviorConfigError, BehaviorSpec, parse_behaviors
 from robot_operator.gripper import GripperConfig, GripperConfigError, parse_gripper
+from robot_operator.messages import MessagesConfig, MessagesConfigError, parse_messages
 from robot_operator.snapshots import parse_snapshots, SnapshotConfig, SnapshotConfigError
 import yaml
 
@@ -133,6 +134,7 @@ class Catalog:
     docked_topic: str = ''
     gripper: GripperConfig | None = None
     snapshots: SnapshotConfig | None = None
+    messages: MessagesConfig | None = None
 
     def display(self, display_id: str) -> Display:
         """Return the display with this id."""
@@ -152,6 +154,8 @@ class Catalog:
         topics = [*ALWAYS_TOPICS, *s.get('extra_topics', ())]
         topics += [t for t in (s.get('battery_topic'), s.get('estop_state_topic')) if t]
         topics += [i['topic'] for i in s.get('items', ())]
+        if self.messages:
+            topics.append(self.messages.history_topic)
         return topics
 
     def topic_whitelist(self) -> list[str]:
@@ -211,6 +215,7 @@ class Catalog:
             'teleop': self.teleop.caps,
             'gripper': self.gripper.public() if self.gripper else None,
             'snapshots': self.snapshots.public() if self.snapshots else None,
+            'messages': self.messages.public() if self.messages else None,
         }, sort_keys=True)
 
 
@@ -266,7 +271,9 @@ def parse_catalog(doc: dict[str, Any]) -> Catalog:
         snapshots = parse_snapshots(doc.get('snapshots'), image_ids, robot['map_frame'],
                                     robot['base_frame'])
         behaviors = parse_behaviors(doc.get('behaviors'))
-    except (GripperConfigError, SnapshotConfigError, BehaviorConfigError) as e:
+        messages = parse_messages(doc.get('messages'), _check_topic)
+    except (GripperConfigError, SnapshotConfigError, BehaviorConfigError,
+            MessagesConfigError) as e:
         raise CatalogError(str(e)) from e
     docked_topic = _optional_topic(doc.get('docked_topic'))
     if any(b.allowed_when for b in behaviors) and not docked_topic:
@@ -279,7 +286,7 @@ def parse_catalog(doc: dict[str, Any]) -> Catalog:
         safety=_parse_safety(doc.get('safety') or {}),
         navigation=_parse_navigation(doc.get('navigation')),
         behaviors=behaviors, docked_topic=docked_topic,
-        gripper=gripper, snapshots=snapshots)
+        gripper=gripper, snapshots=snapshots, messages=messages)
 
 
 def _parse_network(e: dict[str, Any]) -> Network:
@@ -397,11 +404,16 @@ def _parse_image(e: dict[str, Any], device: str) -> Display:
     if not topic.endswith('/compressed'):
         # Never a raw stream over Wi-Fi.
         raise CatalogError(f'{where}: {topic} is not a compressed image topic')
+    # A camera mounted upside down: the page turns the picture upright.
+    rotate_deg = e.get('rotate_deg', 0)
+    if rotate_deg not in (0, 180):
+        raise CatalogError(f'{where}: rotate_deg must be 0 or 180, not {rotate_deg!r}')
     return Display(
         id=did, name=_require(e, 'name', where), section='images',
         type='CompressedImage', topics=(topic,), qos='sensor_data',
         stale_after_s=float(e.get('stale_after_s', 2.0)),
         max_rate_hz=_rate(e, where), device=device,
+        options={'rotate_deg': 180} if rotate_deg else {},
         default_enabled=bool(e.get('default_enabled', False)))
 
 
